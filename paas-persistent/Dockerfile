@@ -4,9 +4,8 @@ RUN apk add --no-cache curl tar gzip ca-certificates
 WORKDIR /src
 COPY refresh/ ./refresh/
 RUN mkdir -p /out && cd refresh && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/refresh .
-RUN curl -fsSL "https://api.github.com/repos/MetaCubeX/mihomo/releases/tags/v1.19.33" -o /tmp/m.json && URL=$(grep -o 'https://[^"]*mihomo-linux-amd64-v1.19.33.gz' /tmp/m.json | head -1) && echo "mihomo: $URL" && test -n "$URL" && curl -fsSL "$URL" -o /tmp/m.gz && gzip -dc /tmp/m.gz > /out/core && chmod +x /out/core && /out/core -v
-RUN curl -fsSL "https://api.github.com/repos/caddyserver/caddy/releases/latest" -o /tmp/c.json && URL=$(grep -o 'https://[^"]*linux_amd64.tar.gz' /tmp/c.json | head -1) && echo "caddy: $URL" && test -n "$URL" && curl -fsSL "$URL" -o /tmp/c.tgz && tar -xzf /tmp/c.tgz -C /tmp caddy && mv /tmp/caddy /out/edge && chmod +x /out/edge && /out/edge version
-
+RUN curl -fsSL "https://api.github.com/repos/MetaCubeX/mihomo/releases/tags/v1.19.33" -o /tmp/m.json && grep -o 'https://[^"]*mihomo-linux-amd64-v1.19.33.gz' /tmp/m.json | head -1 > /tmp/url.txt && cat /tmp/url.txt && test -s /tmp/url.txt && xargs curl -fsSL -o /tmp/m.gz < /tmp/url.txt && gzip -dc /tmp/m.gz > /out/core && chmod +x /out/core && /out/core -v
+RUN curl -fsSL "https://api.github.com/repos/caddyserver/caddy/releases/latest" -o /tmp/c.json && grep -o 'https://[^"]*linux_amd64.tar.gz' /tmp/c.json | head -1 > /tmp/url.txt && cat /tmp/url.txt && test -s /tmp/url.txt && xargs curl -fsSL -o /tmp/c.tgz < /tmp/url.txt && tar -xzf /tmp/c.tgz -C /tmp caddy && mv /tmp/caddy /out/edge && chmod +x /out/edge && /out/edge version
 FROM alpine:3.20
 RUN apk add --no-cache ca-certificates python3 curl tzdata
 COPY rootfs/ /
