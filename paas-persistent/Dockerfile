@@ -1,13 +1,18 @@
-# Generic Linux container PaaS build (any platform that runs an amd64 container with >= 512MB RAM).
-# Build context: this paas-persistent/ directory, AFTER placing the three binaries:
-#   rootfs/usr/local/bin/core     = Mihomo linux-amd64 (v1.19.33 verified; needs the gVisor build for userspace OpenVPN)
-#   rootfs/usr/local/bin/edge     = Caddy linux-amd64
-#   rootfs/usr/local/bin/refresh  = built from ./refresh (cd refresh && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o ../rootfs/usr/local/bin/refresh .)
-# and after generating rootfs/etc/app/seeds/<cc>.yaml + rootfs/etc/app/feed/list.txt.
-# The binaries are NOT committed to this repository; download official releases yourself.
+# Self-contained Render build: fetch official Mihomo/Caddy releases and build refresh.
+FROM golang:1.24-alpine AS builder
+RUN apk add --no-cache curl tar gzip ca-certificates
+WORKDIR /src
+COPY refresh/ ./refresh/
+RUN mkdir -p /out && cd refresh && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/refresh .
+RUN curl -fsSL "https://api.github.com/repos/MetaCubeX/mihomo/releases/tags/v1.19.33" -o /tmp/m.json && URL=$(grep -o 'https://[^"]*mihomo-linux-amd64-v1.19.33.gz' /tmp/m.json | head -1) && echo "mihomo: $URL" && test -n "$URL" && curl -fsSL "$URL" -o /tmp/m.gz && gzip -dc /tmp/m.gz > /out/core && chmod +x /out/core && /out/core -v
+RUN curl -fsSL "https://api.github.com/repos/caddyserver/caddy/releases/latest" -o /tmp/c.json && URL=$(grep -o 'https://[^"]*linux_amd64.tar.gz' /tmp/c.json | head -1) && echo "caddy: $URL" && test -n "$URL" && curl -fsSL "$URL" -o /tmp/c.tgz && tar -xzf /tmp/c.tgz -C /tmp caddy && mv /tmp/caddy /out/edge && chmod +x /out/edge && /out/edge version
+
 FROM alpine:3.20
-RUN apk add --no-cache ca-certificates
+RUN apk add --no-cache ca-certificates python3 curl tzdata
 COPY rootfs/ /
-RUN chmod +x /usr/local/bin/start.sh /usr/local/bin/core /usr/local/bin/edge /usr/local/bin/refresh
+COPY scripts/build_seeds.py scripts/make_feed.py /usr/local/bin/
+COPY --from=builder /out/core /out/edge /out/refresh /usr/local/bin/
+RUN chmod +x /usr/local/bin/start.sh /usr/local/bin/core /usr/local/bin/edge /usr/local/bin/refresh && mkdir -p /etc/app/feed /etc/app/seeds /tmp/lists
+ENV PORT=8080
 EXPOSE 8080
 CMD ["/bin/sh", "/usr/local/bin/start.sh"]
