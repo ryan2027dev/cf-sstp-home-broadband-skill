@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: home-broadband-3
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: paas-persistent
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: UUID
+        sync: false
+      - key: SUB_TOKEN
+        sync: false
+      - key: COUNTRIES
+        value: JP,KR,US,CA,VN,TH,MX,AR,AE,EC,HU,UA,RU
